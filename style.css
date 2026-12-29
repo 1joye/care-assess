@@ -144,3 +144,16 @@ header .bar #me{width:38px;height:38px;padding:0;border-radius:50%;overflow:hidd
 #toast.bad{border-left-color:var(--bad)}#toast.bad i{background:var(--bad)}
 @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#toast.show i{animation:none}}
+
+.msg .tbl{margin:10px 0;border:1px solid var(--line);border-radius:12px;overflow-x:auto;background:var(--card)}
+.msg .tbl .tr{display:flex;gap:0;margin:0;padding:0;border:0;min-width:max-content}
+.msg .tbl .tr+.tr{border-top:1px solid var(--line)}
+.msg .tbl .tr:nth-child(even){background:var(--bg)}
+.msg .tbl .tr span{flex:1 0 130px;max-width:220px;padding:8px 10px;border:0}
+.msg .tbl .tr span+span{border-left:1px solid var(--line)}
+.msg .warn{display:block;margin:12px 0 4px;padding:12px 14px;border:1px solid var(--gold);border-left:6px solid var(--gold);border-radius:12px;background:#e5ad2c22;color:var(--ink);font-size:.9rem;line-height:1.5}
+.msg .warn b{display:block;margin-bottom:4px}
+
+.chat .book{margin:0 10px 6px;text-align:center}
+.msg.bk{white-space:normal;border-left:5px solid #1976a8}
+.msg .note{display:block;margin-top:10px;color:var(--mut)}
