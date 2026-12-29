@@ -157,3 +157,14 @@ header .bar #me{width:38px;height:38px;padding:0;border-radius:50%;overflow:hidd
 .chat .book{margin:0 10px 6px;text-align:center}
 .msg.bk{white-space:normal;border-left:5px solid #1976a8}
 .msg .note{display:block;margin-top:10px;color:var(--mut)}
+
+.chat .loads{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 10px 0}
+.chat .src{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);cursor:pointer;transition:.2s}
+.chat .src:hover,.chat .src:focus-visible{border-color:var(--gold);transform:translateY(-1px)}
+.chat .src:active{transform:scale(.97)}
+.chat .src i{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bg);font-style:normal;font-size:1.2rem}
+.chat .src b{display:block;line-height:1.2}.chat .src small{color:var(--mut);font-size:.75rem}
+.chat .src.on{border-color:var(--pri)}.chat .src.on small{color:var(--pri);font-weight:700}
+.chat .src.busy{pointer-events:none}.chat .src.busy i{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.15);opacity:.5}}
+@media(prefers-reduced-motion:reduce){.chat .src.busy i{animation:none}}
