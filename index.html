@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareAssess</title>
+<meta name="theme-color" content="#0f5c46"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="bar top"><a class="brand" href="#" data-go="home"><img src="icon.svg" alt=""><h1>Care<b>Assess</b></h1></a>
+<button id="theme" aria-label="Switch dark or light mode" title="Dark / light"></button><button id="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<div id="menu"><button id="home">Home</button><button data-go="new">New patient</button><button data-go="q">Records</button><button data-go="exp">Back up</button><button data-go="about-link">About</button><button id="about-link" hidden></button><button id="install" hidden>Install app</button></div></div>
+<small id="status" role="status"></small><button id="sec" aria-expanded="false">Sections ▾</button><nav id="nav" aria-label="Record sections"></nav></header>
+<main id="main"></main>
+<script>
+const KEY='hu-chms-v2',$=s=>document.querySelector(s),main=$('#main'),nav=$('#nav');
+// Field syntax: "Label", "Label|type", "Label|select|a,b"
+const T=s=>s.split(';').map(x=>x+'|area');
+const NORMAL={'General appearance':'Alert, not in distress','HEENT':'Pink conjunctivae, non-icteric sclerae, moist mucosa','Lymphoglandular':'No lymphadenopathy, thyroid not enlarged','Chest and respiratory':'Symmetrical expansion, clear breath sounds, no added sounds','Cardiovascular':'S1 and S2 heard, no murmur or gallop, JVP not raised','Abdomen':'Soft, non-tender, no organomegaly, bowel sounds present','Genitourinary':'No CVA tenderness','Musculoskeletal':'No deformity or swelling, full range of motion','Integumentary':'No rash, lesion or pallor','Neurological':'Oriented, cranial nerves intact, normal power, tone and reflexes'};
+const S=[
+['Demographics',['Full name','MRN','Age (years)|number','Sex|select|Male,Female','Address','Occupation','Marital status|select|Single,Married,Divorced,Widowed','Religion','Phone|tel','Emergency contact','Date of admission|date','Ward and bed','Source of history','Previous admissions|area']],
+['Chief complaint',T('Chief complaint and duration')],
+['HPI (OPQRST)',T('Onset;Provocation and palliation;Quality;Region and radiation;Severity (0-10);Timing and course;Associated symptoms;Pertinent negatives;Risk factors;Previous treatment')],
+['Past medical & surgical',T('Past medical illnesses;Past surgery and trauma;Childhood illness and immunization')],
+['Medications',T('Current medications;Traditional or over-the-counter remedies')],
+['Allergies',T('Allergies;Allergic reaction')],
+['Obstetric & gyn',T('Obstetric and gynecologic history;Gravida and para;LNMP;Contraception')],
+['Family history',T('Family history')],
+['Social history',T('Substance use (tobacco, alcohol, khat, other);Living conditions and water source;Diet and exercise;Travel and malaria exposure;Occupational hazards')],
+['Review of systems',[]],
+['Vital signs',['Blood pressure (mmHg)','Pulse (/min)|number','Respiratory rate (/min)|number','Temperature (°C)|number','SpO2 (%)|number','Weight (kg)|number','Height (cm)|number']],
+['Physical exam',['GCS eye|select|4 Spontaneous,3 To voice,2 To pain,1 None','GCS verbal|select|5 Oriented,4 Confused,3 Words,2 Sounds,1 None','GCS motor|select|6 Obeys,5 Localizes,4 Withdraws,3 Flexion,2 Extension,1 None',...T(Object.keys(NORMAL).join(';'))]],
+['Working diagnosis',T('Summary of pertinent findings;Problem list;Differential diagnosis;Working diagnosis')],
+['Investigations',T('Investigations ordered (with date);Results')],
+['Treatment & nursing care',T('Treatment plan;Medications (name, dose, route, frequency, dates, indication);Procedures (date, indication, outcome, provider);Nursing diagnosis;Nursing goals;Nursing interventions;Evaluation;Progress notes')]];
+const R=9,V=10,E=11;
+const ROS={General:'Fever,Weight loss,Fatigue,Night sweats,Loss of appetite',HEENT:'Headache,Visual change,Hearing loss,Sore throat',Respiratory:'Cough,Sputum,Hemoptysis,Shortness of breath,Wheezing',Cardiovascular:'Chest pain,Palpitations,Orthopnea,PND,Leg swelling',Gastrointestinal:'Abdominal pain,Nausea or vomiting,Diarrhea,Constipation,Blood in stool',Genitourinary:'Painful urination,Flank pain,Urine color change,Frequency',Musculoskeletal:'Joint pain,Muscle weakness,Back pain',Integumentary:'Rash,Itching,Skin lesion,Breast pain',Neurological:'Dizziness,Seizure,Loss of consciousness,Coordination change',Endocrine:'Heat or cold intolerance,Excess thirst,Excess urination'};
+let db=[],cur=null,tab=0,canSave=true;
+try{db=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){canSave=false}
+const OLD={'Aggravating factors':'Provocation and palliation','Relieving factors':'Provocation and palliation','Character and course':'Quality','Site and radiation':'Region and radiation','Severity':'Severity (0-10)'};
+const migrate=()=>db.forEach(p=>{for(const[o,n]of Object.entries(OLD))if(p.d[o]){p.d[n]=[p.d[n],p.d[o]].filter(Boolean).join('; ');delete p.d[o]}});migrate();
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const val=k=>cur.d[k]??'';
+function save(){if(cur)cur.u=Date.now();try{if(!canSave)throw 0;localStorage.setItem(KEY,JSON.stringify(db));$('#status').textContent='Saved '+new Date().toLocaleTimeString()}catch(e){$('#status').textContent='NOT SAVED: storage unavailable'}}
+function field(f){const[l,t='text',o]=f.split('|'),a=`data-k="${esc(l)}"`,v=esc(val(l));
+let c=t=='area'?`<textarea rows="3" ${a}>${v}</textarea>`:t=='select'?`<select ${a}><option></option>${o.split(',').map(x=>`<option ${x==val(l)?'selected':''}>${x}</option>`).join('')}</select>`:`<input type="${t}" step="any" ${a} value="${v}">`;
+return `<label class="${t=='area'?'wide':''}">${l}${c}</label>`}
+function flags(){const d=cur.d,o=[],n=k=>parseFloat(d[k]),age=n('Age (years)'),w=n('Weight (kg)'),h=n('Height (cm)')/100;
+if(w&&h)o.push('BMI '+(w/h/h).toFixed(1));const[sb,db2]=String(d['Blood pressure (mmHg)']||'').split('/').map(Number);if(sb&&db2)o.push('MAP '+Math.round((sb+2*db2)/3)+' mmHg');const g=['eye','verbal','motor'].map(k=>parseInt(d['GCS '+k]));if(g.every(Boolean))o.push('GCS '+(g[0]+g[1]+g[2])+'/15');
+if(!(age<13)){const r=(k,a,b,l)=>{const x=n(k);if(x<a)o.push('Low '+l);if(x>b)o.push('High '+l)};
+r('Pulse (/min)',60,100,'pulse');r('Respiratory rate (/min)',12,20,'respiratory rate');r('Temperature (°C)',36,37.5,'temperature');r('SpO2 (%)',90,100,'SpO2');
+const[s,di]=String(d['Blood pressure (mmHg)']||'').split('/').map(Number);if(s>=140||di>=90)o.push('High BP');if(s&&s<90)o.push('Low BP')}
+else o.push('Child: compare vitals with age-specific ranges');return o.join(' • ')}
+function home(q=''){cur=null;nav.innerHTML='';
+main.innerHTML=`<div class="bar"><button class="primary" id="new">New patient</button><button id="exp">Back up data</button><label class="btn">Restore backup<input type="file" id="imp" accept=".json" hidden></label></div>
+<p><input id="q" type="search" placeholder="Search name or MRN" aria-label="Search"></p><div id="list"></div><small>Records stay on this device only. Back up often, lock your phone, and follow hospital rules on patient privacy.</small>`;list('')}
+function list(q){$('#list').innerHTML=db.filter(p=>((p.d['Full name']||'')+' '+(p.d.MRN||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.u-a.u).map(p=>`<button class="pt" data-id="${esc(p.id)}"><b>${esc(p.d['Full name']||'Unnamed patient')}</b><br><small>MRN ${esc(p.d.MRN||'not set')} • updated ${new Date(p.u).toLocaleString()}</small></button>`).join('')||'<p>No patients found. Tap “New patient” to start an assessment.</p>'}
+function show(){const[n,f]=S[tab]||['Summary'];
+nav.innerHTML=[...S.map(s=>s[0]),'Summary'].map((s,i)=>`<button data-tab="${i}" aria-pressed="${i==tab}">${s}</button>`).join('');
+let h=`<h2>${n}</h2>`;
+if(tab==S.length)h+=`<pre>${esc(summary())}</pre><div class="bar noprint"><button class="primary" id="print">Print or save PDF</button><button id="del">Delete patient</button></div>`;
+else if(tab==R)h+='<small>Tap Yes or No. Tap again to clear.</small>'+Object.entries(ROS).map(([g,l])=>`<h3>${g}</h3>`+l.split(',').map(x=>`<div class="ros"><span>${x}</span>${['Yes','No'].map(v=>`<button data-r="${x}" data-v="${v}" aria-pressed="${val(x)==v}">${v}</button>`).join('')}</div>`).join('')).join('');
+else h+=(tab==V||tab==E?'<p class="flag" id="flags"></p>':'')+(tab==E?'<p><button id="all">Mark all normal / undo</button> <small>Only record what you examined.</small></p><div class="chips">'+Object.keys(NORMAL).map(k=>`<button data-n="${k}" aria-pressed="${val(k)==NORMAL[k]}">${k} normal</button>`).join('')+'</div>':'')+`<div class="grid">${f.map(field).join('')}</div>`;
+if(tab<S.length)h+='<p><button class="primary" id="next">Next section</button></p>';
+main.innerHTML=h;if(tab==V||tab==E)$('#flags').textContent=flags()}
+function summary(){let o='FOR HEALTH PROFESSIONALS AND STUDENTS: CLINICAL RECORD\n';S.forEach(([n,f],i)=>{let r=[];
+if(i==R)for(const[g,l]of Object.entries(ROS)){const x=l.split(',').filter(k=>val(k)).map(k=>k+': '+val(k));if(x.length)r.push(g+' - '+x.join(', '))}
+else r=f.map(x=>x.split('|')[0]).filter(k=>val(k)).map(k=>k+': '+val(k));
+if(r.length)o+='\n'+n.toUpperCase()+'\n'+r.join('\n')+'\n';if(i==V&&flags())o+=flags()+'\n'});return o}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id=='theme'){const t=document.documentElement.dataset.theme=='dark'?'':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem(KEY+'t',t)}catch(e){}}
+else if(b.id=='home')home();
+else if(b.id=='new'){cur={id:String(Date.now()),u:Date.now(),d:{}};db.push(cur);tab=0;save();show()}
+else if(b.dataset.id){cur=db.find(p=>p.id==b.dataset.id);tab=0;show()}
+else if(b.dataset.tab||b.id=='next'){tab=b.id=='next'?tab+1:+b.dataset.tab;show();scrollTo(0,0)}
+else if(b.dataset.r){const{r,v}=b.dataset;cur.d[r]=val(r)==v?'':v;save();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==cur.d[r]))}
+else if(b.id=='print')print();
+else if(b.dataset.n||b.id=='all'){const all=Object.keys(NORMAL),keys=b.id=='all'?all:[b.dataset.n],undo=keys.every(k=>val(k)==NORMAL[k]||(b.id=='all'&&val(k)));keys.forEach(k=>{if(undo){if(val(k)==NORMAL[k])cur.d[k]=''}else if(!val(k))cur.d[k]=NORMAL[k]});save();const y=scrollY;show();scrollTo(0,y)}
+else if(b.id=='del'){if(b.dataset.sure){db=db.filter(p=>p!=cur);cur=null;save();home()}else{b.dataset.sure=1;b.textContent='Tap again to delete permanently'}}
+else if(b.id=='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='chms-backup.json';a.click()}});
+main.addEventListener('input',e=>{const t=e.target;if(t.id=='q')return list(t.value);if(!cur||!t.dataset.k)return;cur.d[t.dataset.k]=t.value;save();if(tab==V||tab==E)$('#flags').textContent=flags()});
+main.addEventListener('change',async e=>{if(e.target.id!='imp')return;try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x)||!x.every(p=>p.id&&p.d))throw 0;
+x.forEach(p=>{const i=db.findIndex(q=>q.id==p.id);if(i<0)db.push(p);else if(p.u>db[i].u)db[i]=p});migrate();save();home()}catch(err){$('#status').textContent='That file is not a valid backup'}});
+
+const done=(d,i)=>(i==R?Object.values(ROS).join(',').split(','):S[i][1].map(x=>x.split('|')[0])).some(k=>d[k]);
+const pct=d=>Math.round(S.filter((s,i)=>done(d,i)).length/S.length*100);
+list=q=>{$('#list').innerHTML=db.filter(p=>((p.d['Full name']||'')+' '+(p.d.MRN||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.u-a.u).map(p=>{const n=p.d['Full name']||'Unnamed patient';
+return `<button class="pt" data-id="${esc(p.id)}"><span class="av">${esc(n.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span><div><b>${esc(n)}</b><br><small>MRN ${esc(p.d.MRN||'not set')} • ${new Date(p.u).toLocaleDateString()} • ${pct(p.d)}% of sections started</small><div class="meter"><i style="width:${pct(p.d)}%"></i></div></div></button>`}).join('')||'<p>No patients found. Tap “New patient” to start an assessment.</p>'};
+const oldHome=home,oldShow=show;
+home=()=>{oldHome();const today=db.filter(p=>new Date(p.u).toDateString()==new Date().toDateString()).length;
+main.insertAdjacentHTML('afterbegin',`<section class="hero"><div class="slide"><span>Welcome, health professionals and students • Listen, examine, record • Protect patient privacy</span></div><h2>Patient assessment made simple</h2>Patient assessment and records for health professionals and students<div class="stats"><div><b>${db.length}</b>patients</div><div><b>${today}</b>updated today</div></div><button id="new">New patient</button></section>`);
+main.querySelectorAll('#new')[1].remove();
+main.querySelector('.hero').insertAdjacentHTML('afterend','<div class="tiles">'+[['new','🩺','Assess a patient'],['q','🔎','Find a record'],['exp','💾','Back up data']].map(t=>`<button data-go="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('')+'</div>')};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(!t)return;e.preventDefault();if(!$('#'+t.dataset.go))home();const x=$('#'+t.dataset.go);t.dataset.go=='q'?x.focus():x.click()});
+show=()=>{oldShow();nav.querySelectorAll('button').forEach((b,i)=>{if(i<S.length&&done(cur.d,i))b.textContent='✓ '+S[i][0]});
+main.insertAdjacentHTML('afterbegin',`<small>${esc(val('Full name')||'New patient')} • ${pct(cur.d)}% of sections started</small><div class="meter noprint"><i style="width:${pct(cur.d)}%"></i></div>`);
+if(tab>0&&tab<S.length)$('#next').insertAdjacentHTML('beforebegin','<button data-tab="'+(tab-1)+'">Back</button> ');
+if(tab==S.length)$('#print').insertAdjacentHTML('afterend','<button id="copy">Copy summary</button>');
+nav.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'center'})};
+document.addEventListener('click',e=>{if(e.target.id=='copy')navigator.clipboard.writeText(summary()).then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy failed')});
+try{document.documentElement.dataset.theme=localStorage.getItem(KEY+'t')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'')}catch(e){}
+let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('#install').hidden=false});
+$('#install').onclick=()=>{if(ask){ask.prompt();ask=null;$('#install').hidden=true}};
+home();
+if('serviceWorker'in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js');
+const menu=open=>{$('#menu').classList.toggle('open',open);$('#burger').setAttribute('aria-expanded',open)};
+document.addEventListener('click',e=>menu(e.target.id=='burger'&&!$('#menu').classList.contains('open')));
+document.addEventListener('click',e=>{const o=e.target.id=='sec'&&!nav.classList.contains('open');nav.classList.toggle('open',o);$('#sec').setAttribute('aria-expanded',o)});
+$('#about-link').onclick=()=>{$('#about').classList.add('show');$('#about').scrollIntoView({behavior:'smooth'})};
+document.addEventListener('click',e=>{const b=e.target.closest('button,a');if(b&&b.id!='about-link'&&b.dataset.go!='about-link'&&!['burger','theme'].includes(b.id)&&!b.closest('#about'))$('#about').classList.remove('show')});
+</script><section id="about" class="about"><img class="me" src="me.jpg" alt="Yohannes Alemayehu"><h2>About the app builder</h2><h3>Yohannes Alemayehu</h3><p class="role">BSc Nursing, Haramaya University · Web developer</p><p>I am Yohannes Alemayehu, a BSc Nursing graduate of Haramaya University and a web developer. My goal is to integrate health science with technology.</p><a class="in" href="https://www.linkedin.com/in/yohannes-alemayehu-46646732b" target="_blank" rel="noopener">Connect on LinkedIn ↗</a></section>
+<footer class="foot"><img src="icon.svg" alt=""><h3>CareAssess</h3><p>Listen · Examine · Record</p><div class="bar"><button data-go="home">Home</button><button data-go="new">New patient</button><button data-tips>Health tips</button></div><small>Supports clinical work and learning. It does not replace professional judgment, the official STG or facility protocols.</small></footer><script src="tips.js"></script><script src="chat.js"></script><script>
+const referral=()=>{const g=k=>val(k)||'-';return ['REFERRAL NOTE (SBAR)','Date: '+new Date().toLocaleDateString(),'','S - Situation',g('Full name')+', age '+g('Age (years)')+', '+g('Sex')+', MRN '+g('MRN'),'Complaint: '+g('Chief complaint and duration'),'','B - Background','History: '+g('Past medical illnesses'),'Medications: '+g('Current medications'),'Allergies: '+g('Allergies'),'','A - Assessment','BP '+g('Blood pressure (mmHg)')+', PR '+g('Pulse (/min)')+', RR '+g('Respiratory rate (/min)')+', T '+g('Temperature (°C)')+', SpO2 '+g('SpO2 (%)'),'Diagnosis: '+g('Working diagnosis'),'Treatment plan: '+g('Treatment plan'),'','R - Reason for referral:','','Referred by (name, signature):'].join('\n')};
+document.addEventListener('click',e=>{if(e.target.id=='ref')navigator.clipboard.writeText(referral()).then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy failed')});
+const beforeRef=show;show=()=>{beforeRef();if(tab==S.length)$('#print').insertAdjacentHTML('afterend','<button id="ref">Copy referral note</button>')};
+</script><script src="profile.js"></script><script src="auth.js"></script></body></html>
